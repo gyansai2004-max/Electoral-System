@@ -1,11 +1,41 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import GovLayout from "@/components/GovLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { mockElections, mockCandidates } from "@/data/mockData";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Clock, AlertTriangle, Vote, User, FileText } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { CheckCircle, Clock, AlertTriangle, Vote, User, FileText, Timer } from "lucide-react";
+
+function useCountdown(targetDate: string) {
+  const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, expired: false, progress: 0 });
+
+  useEffect(() => {
+    const end = new Date(targetDate).getTime();
+    const update = () => {
+      const now = Date.now();
+      const diff = end - now;
+      if (diff <= 0) {
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0, expired: true, progress: 100 });
+        return;
+      }
+      setTimeLeft({
+        days: Math.floor(diff / 86400000),
+        hours: Math.floor((diff % 86400000) / 3600000),
+        minutes: Math.floor((diff % 3600000) / 60000),
+        seconds: Math.floor((diff % 60000) / 1000),
+        expired: false,
+        progress: 0,
+      });
+    };
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [targetDate]);
+
+  return timeLeft;
+}
 
 export default function VoterDashboard() {
   const { user } = useAuth();
@@ -13,6 +43,7 @@ export default function VoterDashboard() {
   const candidates = activeElection
     ? mockCandidates.filter((c) => c.electionId === activeElection.id && c.constituency === user?.constituency)
     : [];
+  const countdown = useCountdown(activeElection?.endTime || "");
 
   return (
     <GovLayout>
@@ -35,6 +66,32 @@ export default function VoterDashboard() {
             </div>
           </div>
         </div>
+
+        {/* Countdown Timer */}
+        {activeElection && !user?.hasVoted && !countdown.expired && (
+          <div className="gov-card p-6 mb-6 green-accent-border">
+            <div className="flex items-center gap-2 mb-4">
+              <Timer className="h-5 w-5 text-india-green" />
+              <h2 className="text-lg font-display font-bold">Time Remaining to Vote</h2>
+            </div>
+            <div className="grid grid-cols-4 gap-3 mb-4">
+              {[
+                { label: "Days", value: countdown.days },
+                { label: "Hours", value: countdown.hours },
+                { label: "Minutes", value: countdown.minutes },
+                { label: "Seconds", value: countdown.seconds },
+              ].map((unit) => (
+                <div key={unit.label} className="bg-muted rounded-lg p-3 text-center">
+                  <p className="text-2xl md:text-3xl font-mono font-bold text-foreground">{String(unit.value).padStart(2, "0")}</p>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide mt-1">{unit.label}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Voting ends: {new Date(activeElection.endTime).toLocaleString("en-IN", { dateStyle: "full", timeStyle: "short" })}
+            </p>
+          </div>
+        )}
 
         {/* Status Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
