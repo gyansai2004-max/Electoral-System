@@ -1,0 +1,135 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import GovLayout from "@/components/GovLayout";
+import { useAuth } from "@/contexts/AuthContext";
+import { mockElections, mockCandidates } from "@/data/mockData";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { CheckCircle, Clock, AlertTriangle, Vote, User, FileText } from "lucide-react";
+
+export default function VoterDashboard() {
+  const { user } = useAuth();
+  const activeElection = mockElections.find((e) => e.status === "active");
+  const candidates = activeElection
+    ? mockCandidates.filter((c) => c.electionId === activeElection.id && c.constituency === user?.constituency)
+    : [];
+
+  return (
+    <GovLayout>
+      <div className="container mx-auto px-4 py-8">
+        {/* Welcome Banner */}
+        <div className="gov-card p-6 mb-6 saffron-accent-border">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-display font-bold">Welcome, {user?.name}</h1>
+              <p className="text-sm text-muted-foreground mt-1">
+                Voter ID: {user?.voterId || "Pending"} • Constituency: {user?.constituency}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {user?.verified ? (
+                <Badge className="bg-india-green text-primary-foreground"><CheckCircle className="h-3 w-3 mr-1" /> Verified</Badge>
+              ) : (
+                <Badge variant="outline" className="border-saffron text-saffron"><Clock className="h-3 w-3 mr-1" /> Pending Verification</Badge>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Status Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+          <div className="gov-card p-5">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-accent flex items-center justify-center">
+                <User className="h-5 w-5 text-accent-foreground" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Verification Status</p>
+                <p className="font-semibold">{user?.verified ? "Verified" : "Pending"}</p>
+              </div>
+            </div>
+          </div>
+          <div className="gov-card p-5">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-accent flex items-center justify-center">
+                <Vote className="h-5 w-5 text-accent-foreground" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Vote Status</p>
+                <p className="font-semibold">{user?.hasVoted ? "Vote Cast" : "Not Yet Voted"}</p>
+              </div>
+            </div>
+          </div>
+          <div className="gov-card p-5">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-lg bg-accent flex items-center justify-center">
+                <FileText className="h-5 w-5 text-accent-foreground" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Active Elections</p>
+                <p className="font-semibold">{activeElection ? "1 Active" : "None"}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Active Election */}
+        {activeElection && !user?.hasVoted && user?.verified && (
+          <div className="gov-card p-6 green-accent-border mb-8">
+            <h2 className="text-xl font-display font-bold mb-2">{activeElection.title}</h2>
+            <p className="text-sm text-muted-foreground mb-4">{activeElection.description}</p>
+            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-4">
+              <span>🕐 Start: {new Date(activeElection.startTime).toLocaleString()}</span>
+              <span>🕕 End: {new Date(activeElection.endTime).toLocaleString()}</span>
+            </div>
+
+            {candidates.length > 0 && (
+              <>
+                <h3 className="font-semibold mb-3">Candidates in {user?.constituency}:</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                  {candidates.map((c) => (
+                    <div key={c.id} className="flex items-center gap-3 bg-muted/50 rounded-md p-3">
+                      <span className="text-2xl">{c.symbol}</span>
+                      <div>
+                        <p className="font-medium text-sm">{c.name}</p>
+                        <p className="text-xs text-muted-foreground">{c.party}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <Button className="bg-india-green hover:bg-india-green/90" asChild>
+              <Link to="/voter/vote">Cast Your Vote →</Link>
+            </Button>
+          </div>
+        )}
+
+        {user?.hasVoted && (
+          <div className="gov-card p-6 text-center">
+            <CheckCircle className="h-12 w-12 text-india-green mx-auto mb-3" />
+            <h2 className="text-xl font-display font-bold mb-2">Vote Successfully Cast</h2>
+            <p className="text-sm text-muted-foreground">Your encrypted vote has been recorded. Thank you for participating in the democratic process.</p>
+            <Link to="/voter/confirmation" className="text-sm text-secondary hover:underline mt-3 inline-block">View Confirmation →</Link>
+          </div>
+        )}
+
+        {!user?.verified && (
+          <div className="gov-card p-6 saffron-accent-border">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-saffron shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-semibold mb-1">Verification Pending</h3>
+                <p className="text-sm text-muted-foreground">
+                  Your identity verification is being processed by your Block Level Officer. 
+                  You will be able to vote once verification is complete.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </GovLayout>
+  );
+}
