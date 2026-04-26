@@ -2,6 +2,7 @@ import express from 'express';
 import User from '../models/User.js';
 import VoterRegistration from '../models/VoterRegistration.js';
 import ConstituencyStats from '../models/ConstituencyStats.js';
+import Election from '../models/Election.js';
 import AuditLog from '../models/AuditLog.js';
 import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
 
@@ -98,6 +99,27 @@ router.patch('/registrations/:registrationId/approve', authMiddleware, roleMiddl
     registration.userId = user._id;
     await registration.save();
 
+    // Update ConstituencyStats for active elections
+    const activeElections = await Election.find({ status: 'active', constituencies: registration.constituency });
+    for (const el of activeElections) {
+      await ConstituencyStats.findOneAndUpdate(
+        { electionId: el._id, constituency: registration.constituency },
+        { $inc: { pendingVerification: -1, verifiedCount: 1 } }
+      );
+    }
+
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'Voter Verified',
+      userId: user._id,
+      userName: user.name,
+      role: 'voter',
+      metadata: JSON.stringify({
+        message: 'Voter registration approved by BLO',
+        approvedBy: req.user._id,
+      }),
+    });
+
     res.json({
       success: true,
       message: 'Voter approved successfully',
@@ -131,6 +153,30 @@ router.patch('/registrations/:registrationId/reject', authMiddleware, roleMiddle
     registration.status = 'rejected';
     registration.rejectionReason = rejectionReason;
     await registration.save();
+
+    // Update ConstituencyStats for active elections
+    const activeElections = await Election.find({ status: 'active', constituencies: registration.constituency });
+    for (const el of activeElections) {
+      await ConstituencyStats.findOneAndUpdate(
+        { electionId: el._id, constituency: registration.constituency },
+        { $inc: { totalVoters: -1, pendingVerification: -1 } }
+      );
+    }
+
+    // Create AuditLog
+    if (registration.userId) {
+      await AuditLog.create({
+        action: 'Voter Rejected',
+        userId: registration.userId,
+        userName: registration.name,
+        role: 'voter',
+        metadata: JSON.stringify({
+          message: 'Voter registration rejected by BLO',
+          reason: rejectionReason,
+          rejectedBy: req.user._id,
+        }),
+      });
+    }
 
     res.json({
       success: true,
@@ -206,10 +252,7 @@ router.get('/blo/activity-logs', authMiddleware, roleMiddleware(['blo']), async 
 
     // Get activity logs for these voters
     const logs = await AuditLog.find({
-      $or: [
-        { userId: { $in: voterIds } },
-        { action: { $in: ['User Registration', 'Voter Verified'] } },
-      ],
+      userId: { $in: voterIds },
     })
       .sort({ timestamp: -1 })
       .limit(parseInt(limit))
@@ -217,10 +260,7 @@ router.get('/blo/activity-logs', authMiddleware, roleMiddleware(['blo']), async 
       .populate('userId', 'name email role');
 
     const total = await AuditLog.countDocuments({
-      $or: [
-        { userId: { $in: voterIds } },
-        { action: { $in: ['User Registration', 'Voter Verified'] } },
-      ],
+      userId: { $in: voterIds },
     });
 
     // Map logs to include id field for frontend

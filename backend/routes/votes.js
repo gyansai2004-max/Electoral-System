@@ -126,7 +126,7 @@ router.get('/results/:electionId/:constituency', authMiddleware, roleMiddleware(
     const results = await Vote.aggregate([
       {
         $match: {
-          electionId: require('mongoose').Types.ObjectId(electionId),
+          electionId: new mongoose.Types.ObjectId(electionId),
           constituency,
         },
       },
