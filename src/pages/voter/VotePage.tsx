@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import GovLayout from "@/components/GovLayout";
 import { useAuth } from "@/contexts/AuthContext";
-import { mockElections, mockCandidates } from "@/data/mockData";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, ShieldCheck } from "lucide-react";
+import apiClient from "@/lib/apiClient";
+import { Election, Candidate } from "@/types";
 
 export default function VotePage() {
   const { user } = useAuth();
@@ -12,11 +13,43 @@ export default function VotePage() {
   const [selectedCandidate, setSelectedCandidate] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [activeElection, setActiveElection] = useState<Election | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const activeElection = mockElections.find((e) => e.status === "active");
-  const candidates = activeElection
-    ? mockCandidates.filter((c) => c.electionId === activeElection.id && c.constituency === user?.constituency)
-    : [];
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!user?.constituency) return;
+      try {
+        setLoading(true);
+        const electionResponse = await apiClient.getActiveElection(user.constituency);
+        if (electionResponse.election) {
+          setActiveElection(electionResponse.election);
+          const candidatesResponse = await apiClient.getCandidates(
+            electionResponse.election.id,
+            user.constituency
+          );
+          setCandidates(candidatesResponse.candidates || []);
+        }
+      } catch (error) {
+        console.error("Failed to fetch election data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [user?.constituency]);
+
+  if (loading) {
+    return (
+      <GovLayout>
+        <div className="container mx-auto px-4 py-12 text-center">
+          <p className="text-muted-foreground">Loading voting data...</p>
+        </div>
+      </GovLayout>
+    );
+  }
 
   if (!activeElection || user?.hasVoted || !user?.verified) {
     return (
@@ -33,18 +66,24 @@ export default function VotePage() {
     );
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!selectedCandidate || !confirmed) return;
     setSubmitting(true);
-    // Simulate vote encryption and submission
-    setTimeout(() => {
-      // Update local user state
-      if (user) {
-        const updated = { ...user, hasVoted: true };
-        localStorage.setItem("gov_vote_user", JSON.stringify(updated));
+    try {
+      const response = await apiClient.castVote(
+        activeElection.id,
+        selectedCandidate,
+        user?.constituency || ""
+      );
+      if (response.success) {
+        navigate("/voter/confirmation", { state: { voteHash: response.voteHash } });
       }
-      navigate("/voter/confirmation");
-    }, 2000);
+    } catch (error) {
+      console.error("Vote submission error:", error);
+      alert("Failed to submit vote. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

@@ -5,31 +5,48 @@ import GovLayout from "@/components/GovLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LogIn, AlertCircle } from "lucide-react";
-import { demoCredentials } from "@/data/mockData";
+
+// Demo credentials for testing
+const demoCredentials = {
+  voter: { email: "rajesh@example.com", password: "voter123" },
+  blo: { email: "anil.blo@gov.in", password: "blo123" },
+  admin: { email: "admin@eci.gov.in", password: "admin123" },
+};
+
+const CONSTITUENCIES = ["Delhi North", "Mumbai Central", "Delhi South"];
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [constituency, setConstituency] = useState<string>("");
+  const [isBLOLogin, setIsBLOLogin] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    
+    // Validate BLO constituency selection
+    if (isBLOLogin && !constituency) {
+      setError("Please select your constituency");
+      return;
+    }
+
     setLoading(true);
-    const result = await login(email, password);
+    const result = await login(email, password, isBLOLogin ? constituency : undefined);
     setLoading(false);
     if (result.success) {
-      // Redirect based on user role
-      const stored = JSON.parse(localStorage.getItem("gov_vote_user") || "{}");
-      switch (stored.role) {
-        case "admin": navigate("/admin"); break;
-        case "blo": navigate("/blo"); break;
-        default: navigate("/voter");
-      }
+      // Give a moment for state to update, then redirect based on user context
+      setTimeout(() => {
+        if (user?.role === "admin") navigate("/admin");
+        else if (user?.role === "blo") navigate("/blo");
+        else navigate("/voter");
+      }, 100);
     } else {
       setError(result.message);
     }
@@ -38,6 +55,13 @@ export default function LoginPage() {
   const fillDemo = (role: "voter" | "blo" | "admin") => {
     setEmail(demoCredentials[role].email);
     setPassword(demoCredentials[role].password);
+    if (role === "blo") {
+      setIsBLOLogin(true);
+      setConstituency("Delhi North");
+    } else {
+      setIsBLOLogin(false);
+      setConstituency("");
+    }
   };
 
   return (
@@ -69,6 +93,29 @@ export default function LoginPage() {
                 <Label htmlFor="password">Password</Label>
                 <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" required className="mt-1" />
               </div>
+
+              {/* BLO Constituency Selector - appears when email starts with BLO domain */}
+              {email.includes("blo") && (
+                <div>
+                  <Label htmlFor="constituency">Select Your Constituency</Label>
+                  <Select value={constituency} onValueChange={(value) => { setConstituency(value); setIsBLOLogin(true); }}>
+                    <SelectTrigger id="constituency" className="mt-1">
+                      <SelectValue placeholder="Choose constituency" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CONSTITUENCIES.map((const_name) => (
+                        <SelectItem key={const_name} value={const_name}>
+                          {const_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {constituency ? `✓ Verification requests from ${constituency} will be shown` : "Select your constituency to view its voter verification requests"}
+                  </p>
+                </div>
+              )}
+
               <Button type="submit" className="w-full bg-navy hover:bg-navy-dark" disabled={loading}>
                 {loading ? "Authenticating..." : "Login"}
               </Button>

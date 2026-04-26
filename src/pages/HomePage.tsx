@@ -1,14 +1,32 @@
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import GovLayout from "@/components/GovLayout";
 import heroImg from "@/assets/hero-voting.png";
 import { Shield, Users, Lock, CheckCircle, ArrowRight, Vote } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { mockElections } from "@/data/mockData";
 import { useAuth } from "@/contexts/AuthContext";
+import apiClient from "@/lib/apiClient";
+import { Election } from "@/types";
 
 export default function HomePage() {
   const { isAuthenticated, user } = useAuth();
-  const activeElection = mockElections.find((e) => e.status === "active");
+  const [activeElection, setActiveElection] = useState<Election | null>(null);
+
+  useEffect(() => {
+    const fetchActiveElection = async () => {
+      try {
+        const response = await apiClient.getElections();
+        if (response.elections) {
+          const active = response.elections.find((e: Election) => e.status === "active");
+          setActiveElection(active || null);
+        }
+      } catch (error) {
+        console.error("Failed to fetch elections:", error);
+      }
+    };
+
+    fetchActiveElection();
+  }, []);
 
   return (
     <GovLayout>

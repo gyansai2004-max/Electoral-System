@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import GovLayout from "@/components/GovLayout";
 import { useAuth } from "@/contexts/AuthContext";
-import { mockElections, mockCandidates } from "@/data/mockData";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { CheckCircle, Clock, AlertTriangle, Vote, User, FileText, Timer } from "lucide-react";
+import apiClient from "@/lib/apiClient";
+import { Election, Candidate } from "@/types";
 
 function useCountdown(targetDate: string) {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, expired: false, progress: 0 });
@@ -39,11 +40,36 @@ function useCountdown(targetDate: string) {
 
 export default function VoterDashboard() {
   const { user } = useAuth();
-  const activeElection = mockElections.find((e) => e.status === "active");
-  const candidates = activeElection
-    ? mockCandidates.filter((c) => c.electionId === activeElection.id && c.constituency === user?.constituency)
-    : [];
+  const [activeElection, setActiveElection] = useState<Election | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [loading, setLoading] = useState(true);
   const countdown = useCountdown(activeElection?.endTime || "");
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!user?.constituency) return;
+      try {
+        setLoading(true);
+        // Fetch active election for user's constituency
+        const electionResponse = await apiClient.getActiveElection(user.constituency);
+        if (electionResponse.election) {
+          setActiveElection(electionResponse.election);
+          // Fetch candidates for this election
+          const candidatesResponse = await apiClient.getCandidates(
+            electionResponse.election.id,
+            user.constituency
+          );
+          setCandidates(candidatesResponse.candidates || []);
+        }
+      } catch (error) {
+        console.error("Failed to fetch election data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [user?.constituency]);
 
   return (
     <GovLayout>

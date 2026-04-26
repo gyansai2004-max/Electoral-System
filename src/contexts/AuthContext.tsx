@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { User, UserRole } from "@/types";
-import { mockUsers } from "@/data/mockData";
+import apiClient from "@/lib/apiClient";
 
 interface AuthContextType {
   user: User | null;
@@ -8,51 +8,67 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<{ success: boolean; message: string }>;
   logout: () => void;
   register: (data: { name: string; email: string; password: string; constituency: string }) => Promise<{ success: boolean; message: string }>;
+  loading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(() => {
-    const stored = localStorage.getItem("gov_vote_user");
-    return stored ? JSON.parse(stored) : null;
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const login = useCallback(async (email: string, _password: string) => {
-    // Mock authentication - in production this would call the backend
-    const found = mockUsers.find((u) => u.email === email);
-    if (!found) {
-      return { success: false, message: "Invalid credentials. Please check your email and password." };
+  // Check if user is already logged in on mount
+  useEffect(() => {
+    const checkAuth = async () => {
+      const token = localStorage.getItem("gov_vote_token");
+      if (token) {
+        try {
+          const response = await apiClient.getCurrentUser() as any;
+          if (response?.success && response?.user) {
+            setUser(response.user as User);
+          }
+        } catch (error) {
+          console.error("Auth check failed:", error);
+          localStorage.removeItem("gov_vote_token");
+        }
+      }
+      setLoading(false);
+    };
+    checkAuth();
+  }, []);
+
+  const login = useCallback(async (email: string, password: string, constituency?: string) => {
+    try {
+      const response = await apiClient.login(email, password, constituency) as any;
+      if (response?.success && response?.user) {
+        setUser(response.user as User);
+        return { success: true, message: "Login successful" };
+      }
+      return { success: false, message: response?.message || "Login failed" };
+    } catch (error) {
+      return { success: false, message: error instanceof Error ? error.message : "Login failed" };
     }
-    setUser(found);
-    localStorage.setItem("gov_vote_user", JSON.stringify(found));
-    return { success: true, message: "Login successful" };
   }, []);
 
   const logout = useCallback(() => {
     setUser(null);
-    localStorage.removeItem("gov_vote_user");
+    apiClient.clearToken();
   }, []);
 
   const register = useCallback(async (data: { name: string; email: string; password: string; constituency: string }) => {
-    // Mock registration
-    const newUser: User = {
-      id: `v${Date.now()}`,
-      name: data.name,
-      email: data.email,
-      role: "voter",
-      verified: false,
-      constituency: data.constituency,
-      hasVoted: false,
-      createdAt: new Date().toISOString(),
-    };
-    setUser(newUser);
-    localStorage.setItem("gov_vote_user", JSON.stringify(newUser));
-    return { success: true, message: "Registration successful. Pending verification by BLO." };
+    try {
+      const response = await apiClient.register(data.name, data.email, data.password, data.constituency) as any;
+      if (response?.success) {
+        return { success: true, message: "Registration successful. Pending verification by BLO." };
+      }
+      return { success: false, message: response?.message || "Registration failed" };
+    } catch (error) {
+      return { success: false, message: error instanceof Error ? error.message : "Registration failed" };
+    }
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, logout, register }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, logout, register, loading }}>
       {children}
     </AuthContext.Provider>
   );
