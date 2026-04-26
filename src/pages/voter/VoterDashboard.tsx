@@ -56,7 +56,7 @@ export default function VoterDashboard() {
           setActiveElection(electionResponse.election);
           // Fetch candidates for this election
           const candidatesResponse = await apiClient.getCandidates(
-            electionResponse.election.id,
+            electionResponse.election._id || electionResponse.election.id,
             user.constituency
           );
           setCandidates(candidatesResponse.candidates || []);
@@ -171,7 +171,7 @@ export default function VoterDashboard() {
                 <h3 className="font-semibold mb-3">Candidates in {user?.constituency}:</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                   {candidates.map((c) => (
-                    <div key={c.id} className="flex items-center gap-3 bg-muted/50 rounded-md p-3">
+                    <div key={c._id || (c as any).id} className="flex items-center gap-3 bg-muted/50 rounded-md p-3">
                       <span className="text-2xl">{c.symbol}</span>
                       <div>
                         <p className="font-medium text-sm">{c.name}</p>

@@ -112,6 +112,19 @@ class APIClient {
     });
   }
 
+  async updateElection(id: string, updates: any) {
+    return this.request(`/elections/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  }
+
+  async deleteElection(id: string) {
+    return this.request(`/elections/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
   async getCandidates(electionId?: string, constituency?: string) {
     if (electionId && constituency) {
       return this.request(`/elections/${electionId}/candidates/${constituency}`);
@@ -124,6 +137,19 @@ class APIClient {
     return this.request(`/elections/${electionId}/candidates`, {
       method: 'POST',
       body: JSON.stringify({ name, party, symbol, constituency, photoUrl }),
+    });
+  }
+
+  async deleteCandidate(id: string) {
+    return this.request(`/elections/candidates/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async updateCandidate(id: string, updates: any) {
+    return this.request(`/elections/candidates/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
     });
   }
 
@@ -192,6 +218,19 @@ class APIClient {
     return this.request('/admin/blos', {
       method: 'POST',
       body: JSON.stringify({ name, email, password, constituency }),
+    });
+  }
+
+  async deleteBLO(id: string) {
+    return this.request(`/admin/blos/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async updateBLO(id: string, updates: any) {
+    return this.request(`/admin/blos/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
     });
   }
 

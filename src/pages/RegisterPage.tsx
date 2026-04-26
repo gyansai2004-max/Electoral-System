@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { UserPlus, AlertCircle, CheckCircle } from "lucide-react";
 
-const constituencies = ["Delhi-Central", "Delhi-South", "Delhi-North", "Mumbai-South", "Mumbai-North", "Chennai-North", "Kolkata-East", "Pune-West", "Nagpur-Central"];
+const constituencies = ["Delhi Central", "Delhi South", "Delhi North", "Mumbai South", "Mumbai North", "Chennai North", "Kolkata East", "Pune West", "Nagpur Central"];
 
 export default function RegisterPage() {
   const { register } = useAuth();

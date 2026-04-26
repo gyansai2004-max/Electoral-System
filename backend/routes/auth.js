@@ -2,14 +2,22 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import VoterRegistration from '../models/VoterRegistration.js';
+import Election from '../models/Election.js';
+import ConstituencyStats from '../models/ConstituencyStats.js';
 import { authMiddleware } from '../middleware/auth.js';
+import AuditLog from '../models/AuditLog.js';
 
 const router = express.Router();
 
 // Register new voter
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, constituency } = req.body;
+    let { name, email, password, constituency } = req.body;
+    
+    // Normalize constituency (e.g., Delhi-North -> Delhi North)
+    if (constituency) {
+      constituency = constituency.replace(/-/g, ' ');
+    }
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -29,7 +37,6 @@ router.post('/register', async (req, res) => {
 
     await user.save();
 
-    // Create voter registration record
     await VoterRegistration.create({
       name,
       email,
@@ -37,6 +44,28 @@ router.post('/register', async (req, res) => {
       status: 'pending',
       documentType: 'pending',
       userId: user._id,
+    });
+
+    // Update ConstituencyStats for active elections
+    const activeElections = await Election.find({ status: 'active', constituencies: constituency });
+    for (const el of activeElections) {
+      await ConstituencyStats.findOneAndUpdate(
+        { electionId: el._id, constituency },
+        { $inc: { totalVoters: 1, pendingVerification: 1 } },
+        { upsert: true }
+      );
+    }
+
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'User Registration',
+      userId: user._id,
+      userName: user.name,
+      role: 'voter',
+      metadata: JSON.stringify({
+        message: 'New voter registered successfully',
+        constituency,
+      }),
     });
 
     res.status(201).json({
@@ -58,8 +87,13 @@ router.post('/register', async (req, res) => {
 // Login
 router.post('/login', async (req, res) => {
   try {
-    const { email, password, constituency } = req.body;
+    let { email, password, constituency } = req.body;
     console.log('Login attempt:', email);
+
+    // Normalize constituency if provided
+    if (constituency) {
+      constituency = constituency.replace(/-/g, ' ');
+    }
 
     const user = await User.findOne({ email }).select('+password');
     if (!user) {

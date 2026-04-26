@@ -8,7 +8,7 @@ import apiClient from "@/lib/apiClient";
 import { Election, Candidate } from "@/types";
 
 export default function VotePage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [selectedCandidate, setSelectedCandidate] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -26,7 +26,7 @@ export default function VotePage() {
         if (electionResponse.election) {
           setActiveElection(electionResponse.election);
           const candidatesResponse = await apiClient.getCandidates(
-            electionResponse.election.id,
+            electionResponse.election._id || electionResponse.election.id,
             user.constituency
           );
           setCandidates(candidatesResponse.candidates || []);
@@ -71,11 +71,12 @@ export default function VotePage() {
     setSubmitting(true);
     try {
       const response = await apiClient.castVote(
-        activeElection.id,
+        activeElection._id || (activeElection as any).id,
         selectedCandidate,
         user?.constituency || ""
       );
       if (response.success) {
+        await refreshUser();
         navigate("/voter/confirmation", { state: { voteHash: response.voteHash } });
       }
     } catch (error) {
@@ -109,10 +110,10 @@ export default function VotePage() {
             <div className="space-y-3">
               {candidates.map((candidate) => (
                 <button
-                  key={candidate.id}
-                  onClick={() => setSelectedCandidate(candidate.id)}
+                  key={candidate._id || (candidate as any).id}
+                  onClick={() => setSelectedCandidate(candidate._id || (candidate as any).id)}
                   className={`w-full flex items-center gap-4 p-4 rounded-md border-2 text-left transition-all ${
-                    selectedCandidate === candidate.id
+                    selectedCandidate === (candidate._id || (candidate as any).id)
                       ? "border-india-green bg-india-green/5"
                       : "border-border hover:border-muted-foreground/30"
                   }`}
@@ -123,9 +124,9 @@ export default function VotePage() {
                     <p className="text-sm text-muted-foreground">{candidate.party}</p>
                   </div>
                   <div className={`h-5 w-5 rounded-full border-2 flex items-center justify-center ${
-                    selectedCandidate === candidate.id ? "border-india-green bg-india-green" : "border-muted-foreground/30"
+                    selectedCandidate === (candidate._id || (candidate as any).id) ? "border-india-green bg-india-green" : "border-muted-foreground/30"
                   }`}>
-                    {selectedCandidate === candidate.id && (
+                    {selectedCandidate === (candidate._id || (candidate as any).id) && (
                       <div className="h-2 w-2 rounded-full bg-primary-foreground" />
                     )}
                   </div>

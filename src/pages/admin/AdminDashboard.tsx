@@ -165,6 +165,20 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleDeleteElection = async (id: string) => {
+    if (!window.confirm("Are you sure you want to delete this election? All candidates and stats will be removed.")) return;
+    try {
+      const response = await apiClient.deleteElection(id) as any;
+      if (response.success) {
+        setElections((prev) => prev.filter((e) => e.id !== id));
+        alert("Election deleted successfully");
+      }
+    } catch (error) {
+      console.error("Error deleting election:", error);
+      alert("Failed to delete election");
+    }
+  };
+
   const handleCreateCandidate = async () => {
     try {
       if (!newCandidate.name || !newCandidate.party || !newCandidate.electionId) {
@@ -192,6 +206,20 @@ export default function AdminDashboard() {
     } catch (error) {
       console.error("Error creating candidate:", error);
       alert("Failed to add candidate");
+    }
+  };
+
+  const handleDeleteCandidate = async (id: string) => {
+    if (!window.confirm("Are you sure you want to delete this candidate?")) return;
+    try {
+      const response = await apiClient.deleteCandidate(id) as any;
+      if (response.success) {
+        setCandidates((prev) => prev.filter((c) => (c._id || c.id) !== id));
+        alert("Candidate deleted successfully");
+      }
+    } catch (error) {
+      console.error("Error deleting candidate:", error);
+      alert("Failed to delete candidate");
     }
   };
 
@@ -224,6 +252,22 @@ export default function AdminDashboard() {
     } catch (error) {
       console.error("Error creating BLO:", error);
       alert("Failed to create BLO");
+    }
+  };
+
+  const handleDeleteBLO = async (id: string) => {
+    if (!window.confirm("Are you sure you want to delete this BLO?")) return;
+    try {
+      const response = await apiClient.deleteBLO(id) as any;
+      if (response.success) {
+        setBLOs((prev) => prev.filter((b) => (b._id || b.id) !== id));
+        alert("BLO deleted successfully");
+      } else {
+        alert(response.message || "Failed to delete BLO");
+      }
+    } catch (error) {
+      console.error("Error deleting BLO:", error);
+      alert("Failed to delete BLO");
     }
   };
 
@@ -322,9 +366,14 @@ export default function AdminDashboard() {
                         {new Date(el.startTime).toLocaleString()} — {new Date(el.endTime).toLocaleString()}
                       </p>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => toggleLock(el.id)}>
-                      {el.isLocked ? <><Unlock className="h-3 w-3 mr-1" /> Unlock</> : <><Lock className="h-3 w-3 mr-1" /> Lock</>}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="outline" onClick={() => toggleLock(el.id)}>
+                        {el.isLocked ? <><Unlock className="h-3 w-3 mr-1" /> Unlock</> : <><Lock className="h-3 w-3 mr-1" /> Lock</>}
+                      </Button>
+                      <Button size="sm" variant="destructive" onClick={() => handleDeleteElection(el.id)}>
+                        Delete
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -363,6 +412,9 @@ export default function AdminDashboard() {
                       <p className="text-sm text-muted-foreground">{c.party} • {c.constituency}</p>
                       <p className="text-xs text-muted-foreground mt-1">{c.electionId?.title || 'Election'}</p>
                     </div>
+                    <Button variant="destructive" size="sm" onClick={() => handleDeleteCandidate(c._id || c.id)}>
+                      Delete
+                    </Button>
                   </div>
                 ))}
                 {candidates.length === 0 && (
@@ -416,9 +468,14 @@ export default function AdminDashboard() {
                       <p className="text-sm text-muted-foreground">{blo.email}</p>
                       <p className="text-xs text-muted-foreground mt-1">{blo.constituency}</p>
                     </div>
-                    <Badge className={blo.verified ? "bg-india-green text-primary-foreground" : "bg-yellow-100 text-yellow-800"}>
-                      {blo.verified ? "Verified" : "Pending"}
-                    </Badge>
+                    <div className="flex items-center gap-3">
+                      <Badge className={blo.verified ? "bg-india-green text-primary-foreground" : "bg-yellow-100 text-yellow-800"}>
+                        {blo.verified ? "Verified" : "Pending"}
+                      </Badge>
+                      <Button variant="destructive" size="sm" onClick={() => handleDeleteBLO(blo._id || blo.id)}>
+                        Delete
+                      </Button>
+                    </div>
                   </div>
                 ))}
                 {blos.length === 0 && (

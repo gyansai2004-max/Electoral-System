@@ -55,6 +55,20 @@ router.post('/blos', authMiddleware, roleMiddleware(['admin']), async (req, res)
 
     await blo.save();
 
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'BLO Created',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'New BLO created',
+        bloId: blo._id,
+        bloName: name,
+        constituency,
+      }),
+    });
+
     res.status(201).json({
       success: true,
       message: 'BLO created successfully',
@@ -66,6 +80,67 @@ router.post('/blos', authMiddleware, roleMiddleware(['admin']), async (req, res)
         constituency: blo.constituency,
       },
     });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Delete BLO (admin only)
+router.delete('/blos/:id', authMiddleware, roleMiddleware(['admin']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const blo = await User.findOne({ _id: id, role: 'blo' });
+    if (!blo) {
+      return res.status(404).json({ success: false, message: 'BLO not found' });
+    }
+
+    await User.findByIdAndDelete(id);
+
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'BLO Removed',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'BLO deleted',
+        bloId: id,
+        bloName: blo.name,
+      }),
+    });
+
+    res.json({ success: true, message: 'BLO successfully deleted' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Update BLO (admin only)
+router.patch('/blos/:id', authMiddleware, roleMiddleware(['admin']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+
+    const blo = await User.findOneAndUpdate({ _id: id, role: 'blo' }, updates, { new: true }).select('-password');
+    if (!blo) {
+      return res.status(404).json({ success: false, message: 'BLO not found' });
+    }
+
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'BLO Updated',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'BLO details updated',
+        bloId: id,
+        updates,
+      }),
+    });
+
+    res.json({ success: true, message: 'BLO updated successfully', user: blo });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

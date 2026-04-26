@@ -3,6 +3,7 @@ import Election from '../models/Election.js';
 import Candidate from '../models/Candidate.js';
 import ConstituencyStats from '../models/ConstituencyStats.js';
 import { authMiddleware, roleMiddleware } from '../middleware/auth.js';
+import AuditLog from '../models/AuditLog.js';
 
 const router = express.Router();
 
@@ -58,6 +59,19 @@ router.post('/', authMiddleware, roleMiddleware(['admin']), async (req, res) => 
       });
     }
 
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'Election Created',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'New election created',
+        electionId: election._id,
+        title,
+      }),
+    });
+
     res.status(201).json({
       success: true,
       message: 'Election created successfully',
@@ -100,11 +114,151 @@ router.post('/:electionId/candidates', authMiddleware, roleMiddleware(['admin'])
 
     await candidate.save();
 
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'Candidate Added',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'New candidate added',
+        electionId,
+        candidateName: name,
+        constituency,
+      }),
+    });
+
     res.status(201).json({
       success: true,
       message: 'Candidate added successfully',
       candidate,
     });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Update election (admin only)
+router.patch('/:id', authMiddleware, roleMiddleware(['admin']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+
+    const election = await Election.findByIdAndUpdate(id, updates, { new: true });
+    if (!election) {
+      return res.status(404).json({ success: false, message: 'Election not found' });
+    }
+
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'Election Updated',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'Election updated',
+        electionId: id,
+        updates,
+      }),
+    });
+
+    res.json({ success: true, message: 'Election updated successfully', election });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Delete election (admin only)
+router.delete('/:id', authMiddleware, roleMiddleware(['admin']), async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const election = await Election.findById(id);
+    if (!election) {
+      return res.status(404).json({ success: false, message: 'Election not found' });
+    }
+
+    await Election.findByIdAndDelete(id);
+    // Also delete associated candidates and stats
+    await Candidate.deleteMany({ electionId: id });
+    await ConstituencyStats.deleteMany({ electionId: id });
+
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'Election Deleted',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'Election and its data deleted',
+        electionId: id,
+        title: election.title,
+      }),
+    });
+
+    res.json({ success: true, message: 'Election and associated data deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Delete candidate (admin only)
+router.delete('/candidates/:id', authMiddleware, roleMiddleware(['admin']), async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const candidate = await Candidate.findById(id);
+    if (!candidate) {
+      return res.status(404).json({ success: false, message: 'Candidate not found' });
+    }
+
+    await Candidate.findByIdAndDelete(id);
+
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'Candidate Deleted',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'Candidate deleted',
+        candidateId: id,
+        candidateName: candidate.name,
+      }),
+    });
+
+    res.json({ success: true, message: 'Candidate deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Update candidate (admin only)
+router.patch('/candidates/:id', authMiddleware, roleMiddleware(['admin']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+
+    const candidate = await Candidate.findByIdAndUpdate(id, updates, { new: true });
+    if (!candidate) {
+      return res.status(404).json({ success: false, message: 'Candidate not found' });
+    }
+
+    // Create AuditLog
+    await AuditLog.create({
+      action: 'Candidate Updated',
+      userId: req.user._id,
+      userName: req.user.name,
+      role: 'admin',
+      metadata: JSON.stringify({
+        message: 'Candidate details updated',
+        candidateId: id,
+        candidateName: candidate.name,
+        updates,
+      }),
+    });
+
+    res.json({ success: true, message: 'Candidate updated successfully', candidate });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
